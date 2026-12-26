@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import com.carparking.app.bluetooth.BluetoothMonitorService
 import com.carparking.app.bluetooth.BluetoothPreferences
 import com.carparking.app.notification.AutoParkNotification
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +55,8 @@ class AppLifecycleObserver(
     override fun onStart(owner: LifecycleOwner) {
         graceRunnable?.let { handler.removeCallbacks(it) }
         graceRunnable = null
+        // Rattrape un démarrage refusé en arrière-plan
+        BluetoothMonitorService.startIfEnabled(appContext)
     }
 
     private suspend fun shouldShowAutoParkPrompt(): Boolean {

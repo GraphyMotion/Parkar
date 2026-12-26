@@ -7,7 +7,6 @@ import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
@@ -25,11 +24,13 @@ import kotlinx.coroutines.launch
 @RequiresApi(Build.VERSION_CODES.S)
 class CarCompanionService : CompanionDeviceService() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     companion object {
         private const val TAG = "CarCompanionService"
         private const val SOURCE = "compagnon"
+
+        // Portée du processus, pas du service : le système peut détruire le service juste
+        // après l'événement, ce qui annulait la sauvegarde en cours.
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 
     // On surcharge les variantes String : sur Android 13+, l'implémentation par défaut
@@ -45,10 +46,5 @@ class CarCompanionService : CompanionDeviceService() {
     override fun onDeviceDisappeared(address: String) {
         Log.d(TAG, "Voiture éloignée : $address")
         scope.launch { AutoParkHandler.handleDisconnected(applicationContext, address, SOURCE) }
-    }
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
     }
 }

@@ -1,5 +1,6 @@
 package com.carparking.app.bluetooth
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -8,6 +9,8 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -32,10 +35,26 @@ class BluetoothMonitorService : Service() {
         private const val CHANNEL_ID = "bt_monitor_channel"
         private const val NOTIF_ID = 70_000
 
-        fun start(context: Context) {
-            ContextCompat.startForegroundService(
-                context, Intent(context, BluetoothMonitorService::class.java)
-            )
+        /**
+         * Démarre le mode fiable s'il est activé. Android peut refuser depuis
+         * l'arrière-plan : on ne plante pas, et on réessaie à l'ouverture de l'appli.
+         */
+        fun startIfEnabled(context: Context) {
+            if (!BluetoothPreferences.isBluetoothAutoParkEnabled(context) ||
+                !BluetoothPreferences.isReliableModeEnabled(context)
+            ) return
+            // Android 14+ exige cette permission pour un service « connectedDevice »
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) !=
+                PackageManager.PERMISSION_GRANTED
+            ) return
+            try {
+                ContextCompat.startForegroundService(
+                    context, Intent(context, BluetoothMonitorService::class.java)
+                )
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "Démarrage du mode fiable refusé en arrière-plan", e)
+            }
         }
 
         fun stop(context: Context) {
@@ -46,7 +65,14 @@ class BluetoothMonitorService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        startForeground(NOTIF_ID, buildNotification())
+        try {
+            startForeground(NOTIF_ID, buildNotification())
+        } catch (e: Exception) {
+            // Relance automatique (START_STICKY) refusée en arrière-plan
+            Log.w(TAG, "Mode fiable refusé par le système", e)
+            stopSelf()
+            return
+        }
 
         receiver = BluetoothCarMonitor()
         val filter = IntentFilter().apply {

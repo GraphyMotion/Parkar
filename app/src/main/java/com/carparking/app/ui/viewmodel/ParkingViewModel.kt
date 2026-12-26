@@ -153,9 +153,10 @@ class ParkingViewModel(application: Application) : AndroidViewModel(application)
                 .format(java.util.Date(paidUntilMs))
             val workerId = ReminderScheduler.schedule(
                 context, carName, delayMin, parking.carId,
-                message = "Le stationnement payé de \"$carName\" expire à $hhmm (dans 10 min)."
+                message = "Le stationnement payé de \"$carName\" expire à $hhmm."
             )
-            repository.updateParking(parking.copy(reminderAt = alertAt, reminderWorkerId = workerId))
+            val reminderAt = System.currentTimeMillis() + delayMin * 60_000L
+            repository.updateParking(parking.copy(reminderAt = reminderAt, reminderWorkerId = workerId))
         }
 
     private fun scheduleReminder(

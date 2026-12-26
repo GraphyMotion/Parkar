@@ -14,8 +14,6 @@ class BootReceiver : BroadcastReceiver() {
         if (!BluetoothPreferences.isBluetoothAutoParkEnabled(context)) return
 
         CompanionDeviceHelper.rearmAll(context)
-        if (BluetoothPreferences.isReliableModeEnabled(context)) {
-            BluetoothMonitorService.start(context)
-        }
+        BluetoothMonitorService.startIfEnabled(context)
     }
 }

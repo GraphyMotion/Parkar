@@ -526,7 +526,7 @@ fun BluetoothSettingsScreen(navController: NavController) {
                                 onCheckedChange = { enabled ->
                                     BluetoothPreferences.setReliableModeEnabled(context, enabled)
                                     reliableMode = enabled
-                                    if (enabled) BluetoothMonitorService.start(context)
+                                    if (enabled) BluetoothMonitorService.startIfEnabled(context)
                                     else BluetoothMonitorService.stop(context)
                                 }
                             )

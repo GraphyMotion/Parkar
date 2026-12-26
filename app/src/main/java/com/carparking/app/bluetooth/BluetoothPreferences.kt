@@ -17,9 +17,9 @@ object BluetoothPreferences {
     private const val KEY_LINKS = "bt_car_links"
     private const val KEY_LAST_EVENT = "last_bt_event"
     private const val KEY_LAST_DISCONNECT_TS = "last_disconnect_ts"
-    private const val KEY_LAST_CONNECT_TS = "last_connect_ts"
     private const val KEY_DEFAULT_REMINDER_MINUTES = "default_reminder_minutes"
     private const val KEY_RELIABLE_MODE = "reliable_mode"
+    private const val DEDUP_WINDOW_MS = 15_000L
 
     /**
      * Marque l'instant d'une déconnexion Bluetooth d'une voiture liée, pour que
@@ -37,16 +37,36 @@ object BluetoothPreferences {
         return System.currentTimeMillis() - ts < windowMs
     }
 
-    /** Idem pour les reconnexions, pour ne pas archiver deux fois le même parking. */
-    fun recordConnectAttempt(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putLong(KEY_LAST_CONNECT_TS, System.currentTimeMillis()).apply()
+    /**
+     * Réserve le traitement d'un événement Bluetooth pour cet appareil. Retourne son
+     * horodatage, ou null si une autre source vient de traiter le même événement.
+     * Synchronisé et propre à chaque appareil : deux sources simultanées ne passent pas
+     * toutes les deux, et une seconde voiture n'est pas ignorée.
+     */
+    @Synchronized
+    fun claimEvent(context: Context, address: String, connected: Boolean): Long? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val key = eventKey(address)
+        val now = System.currentTimeMillis()
+        if (isDuplicateEvent(prefs.getString(key, null), connected, now)) return null
+        prefs.edit().putString(key, encodeEvent(connected, now)).apply()
+        return now
     }
 
-    fun hasRecentConnectAttempt(context: Context, windowMs: Long): Boolean {
-        val ts = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getLong(KEY_LAST_CONNECT_TS, 0)
-        return System.currentTimeMillis() - ts < windowMs
+    /** Vrai si la déconnexion [timestamp] est toujours le dernier événement de l'appareil. */
+    fun isLatestDisconnect(context: Context, address: String, timestamp: Long): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(eventKey(address), null) == encodeEvent(connected = false, timestamp)
+
+    private fun eventKey(address: String) = "last_event_${address.uppercase(java.util.Locale.ROOT)}"
+
+    internal fun encodeEvent(connected: Boolean, timestamp: Long) =
+        "${if (connected) "C" else "D"}|$timestamp"
+
+    /** Doublon = même type d'événement que le précédent, à moins de 15 s. */
+    internal fun isDuplicateEvent(last: String?, connected: Boolean, now: Long): Boolean {
+        val ts = last?.substringAfter('|')?.toLongOrNull() ?: return false
+        return last == encodeEvent(connected, ts) && now - ts in 0 until DEDUP_WINDOW_MS
     }
 
     /**

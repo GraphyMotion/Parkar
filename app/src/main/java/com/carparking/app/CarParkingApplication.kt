@@ -42,11 +42,7 @@ class CarParkingApplication : Application() {
         CompanionDeviceHelper.rearmAll(this)
 
         // Mode fiable optionnel (service en premier plan), si l'utilisateur l'a activé
-        if (BluetoothPreferences.isBluetoothAutoParkEnabled(this) &&
-            BluetoothPreferences.isReliableModeEnabled(this)
-        ) {
-            BluetoothMonitorService.start(this)
-        }
+        BluetoothMonitorService.startIfEnabled(this)
 
         migrateLegacyReminder()
     }

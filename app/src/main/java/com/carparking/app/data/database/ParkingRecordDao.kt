@@ -34,6 +34,10 @@ interface ParkingRecordDao {
     @Update
     suspend fun updateParking(parking: ParkingRecord)
 
+    /** Complète l'adresse sans toucher au reste (archivage ou correction faits entre-temps). */
+    @Query("UPDATE parking_records SET address = :address WHERE id = :id AND address IS NULL AND latitude = :latitude AND longitude = :longitude")
+    suspend fun setAddressIfMissing(id: Int, address: String, latitude: Double, longitude: Double): Int
+
     @Query("UPDATE parking_records SET isActive = 0 WHERE carId = :carId AND isActive = 1")
     suspend fun deactivateParkingForCar(carId: Int)
 
